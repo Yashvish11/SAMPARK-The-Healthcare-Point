@@ -1,10 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
 import './Emergency.css';
 
 const Emergency = () => {
-  const { user } = useAuth();
   const [formData, setFormData] = useState({
     description: '',
     priority: 'medium',
@@ -20,22 +18,17 @@ const Emergency = () => {
 
   const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
-  useEffect(() => {
-    getLocation();
-    fetchMyEmergencies();
-  }, []);
-
-  const getLocation = () => {
+  const getLocation = useCallback(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          setFormData({
-            ...formData,
+          setFormData((prev) => ({
+            ...prev,
             location: {
               latitude: position.coords.latitude,
               longitude: position.coords.longitude
             }
-          });
+          }));
         },
         (error) => {
           console.error('Error getting location:', error);
@@ -45,9 +38,9 @@ const Emergency = () => {
     } else {
       setError('Geolocation is not supported by your browser.');
     }
-  };
+  }, []);
 
-  const fetchMyEmergencies = async () => {
+  const fetchMyEmergencies = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/emergency/my-emergencies`, {
         headers: {
@@ -58,7 +51,12 @@ const Emergency = () => {
     } catch (error) {
       console.error('Error fetching emergencies:', error);
     }
-  };
+  }, [API_URL]);
+
+  useEffect(() => {
+    getLocation();
+    fetchMyEmergencies();
+  }, [getLocation, fetchMyEmergencies]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

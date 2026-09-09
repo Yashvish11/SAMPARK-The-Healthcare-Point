@@ -21,6 +21,13 @@ router.post('/register', [
 
     const { name, email, password, phone, address, location } = req.body;
 
+    const locationDoc =
+      location &&
+      typeof location.latitude === 'number' &&
+      typeof location.longitude === 'number'
+        ? { latitude: location.latitude, longitude: location.longitude }
+        : undefined;
+
     // Check if user exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -34,7 +41,7 @@ router.post('/register', [
       password,
       phone,
       address: address || '',
-      location: location || {}
+      ...(locationDoc ? { location: locationDoc } : {})
     });
 
     await user.save();
@@ -56,7 +63,26 @@ router.post('/register', [
       }
     });
   } catch (error) {
-    console.error(error);
+    console.error('Register error:', error);
+    if (error.code === 11000) {
+      return res.status(400).json({ message: 'User already exists' });
+    }
+    if (error.name === 'ValidationError') {
+      const msg = Object.values(error.errors)
+        .map((e) => e.message)
+        .join(', ');
+      return res.status(400).json({ message: msg || 'Invalid registration data' });
+    }
+    if (
+      error.name === 'MongoServerSelectionError' ||
+      error.name === 'MongoNotConnectedError' ||
+      /buffering timed out|connect ECONNREFUSED/i.test(String(error.message))
+    ) {
+      return res.status(503).json({
+        message:
+          'Database unavailable. From the project folder run: npm run mongo:up (requires Docker), or install MongoDB locally, or set MONGODB_URI in backend/.env to a MongoDB Atlas connection string.'
+      });
+    }
     res.status(500).json({ message: 'Server error' });
   }
 });

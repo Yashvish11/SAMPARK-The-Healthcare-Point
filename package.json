@@ -7,14 +7,19 @@
     "dev": "concurrently \"npm run server\" \"npm run client\"",
     "server": "cd backend && npm run dev",
     "client": "cd frontend && npm start",
-    "install-all": "npm install && cd backend && npm install && cd ../frontend && npm install"
+    "install-all": "npm install && cd backend && npm install && cd ../frontend && npm install",
+    "mongo:up": "docker compose up -d",
+    "mongo:down": "docker compose down"
   },
-  "keywords": ["healthcare", "hospital", "appointment", "medical"],
+  "keywords": [
+    "healthcare",
+    "hospital",
+    "appointment",
+    "medical"
+  ],
   "author": "",
   "license": "ISC",
   "devDependencies": {
     "concurrently": "^8.2.2"
   }
 }
-
-

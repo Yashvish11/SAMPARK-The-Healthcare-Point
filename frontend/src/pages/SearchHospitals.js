@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import './SearchHospitals.css';
@@ -30,26 +30,22 @@ const SearchHospitals = () => {
     { value: 'psychiatry', label: 'Psychiatry' }
   ];
 
-  useEffect(() => {
-    getLocation();
-  }, []);
-
-  const getLocation = () => {
+  const getLocation = useCallback(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          setSearchParams({
-            ...searchParams,
+          setSearchParams((prev) => ({
+            ...prev,
             latitude: position.coords.latitude,
             longitude: position.coords.longitude
-          });
+          }));
         },
         (error) => {
           console.error('Error getting location:', error);
         }
       );
     }
-  };
+  }, []);
 
   const searchHospitals = async () => {
     setLoading(true);
@@ -70,6 +66,10 @@ const SearchHospitals = () => {
     }
   };
 
+  useEffect(() => {
+    getLocation();
+  }, [getLocation]);
+
   const handleChange = (e) => {
     setSearchParams({
       ...searchParams,
@@ -83,7 +83,8 @@ const SearchHospitals = () => {
   };
 
   useEffect(() => {
-    searchHospitals();
+    void searchHospitals();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial load only; Search button uses current params
   }, []);
 
   return (

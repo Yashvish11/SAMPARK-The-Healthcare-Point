@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
 import './ChatBot.css';
 
 const ChatBot = () => {
@@ -14,7 +13,6 @@ const ChatBot = () => {
   const [inputMessage, setInputMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef(null);
-  const { user } = useAuth();
 
   const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 

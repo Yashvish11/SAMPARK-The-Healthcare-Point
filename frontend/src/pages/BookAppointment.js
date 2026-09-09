@@ -1,14 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
 import './BookAppointment.css';
 
 const BookAppointment = () => {
   const { hospitalId, doctorId } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [hospital, setHospital] = useState(null);
+  const [hospitals, setHospitals] = useState([]);
+  const [selectedHospitalId, setSelectedHospitalId] = useState(hospitalId || '');
   const [doctors, setDoctors] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState(doctorId || '');
   const [formData, setFormData] = useState({
@@ -24,43 +24,59 @@ const BookAppointment = () => {
 
   const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
-  useEffect(() => {
-    if (hospitalId) {
-      fetchHospital();
-      fetchDoctors();
-    }
-  }, [hospitalId]);
-
-  useEffect(() => {
-    if (selectedDoctor) {
-      fetchDoctorDetails();
-    }
-  }, [selectedDoctor]);
-
-  const fetchHospital = async () => {
+  const fetchHospitals = useCallback(async () => {
     try {
-      const response = await axios.get(`${API_URL}/hospitals/${hospitalId}`);
+      const response = await axios.get(`${API_URL}/hospitals`);
+      setHospitals(Array.isArray(response.data) ? response.data : []);
+    } catch (error) {
+      console.error('Error fetching hospitals:', error);
+      setHospitals([]);
+    }
+  }, [API_URL]);
+
+  const fetchHospital = useCallback(async () => {
+    const id = selectedHospitalId || hospitalId;
+    if (!id) return;
+    try {
+      const response = await axios.get(`${API_URL}/hospitals/${id}`);
       setHospital(response.data);
     } catch (error) {
       console.error('Error fetching hospital:', error);
     }
-  };
+  }, [API_URL, selectedHospitalId, hospitalId]);
 
-  const fetchDoctors = async () => {
+  const fetchDoctors = useCallback(async () => {
+    const id = selectedHospitalId || hospitalId;
+    if (!id) return;
     try {
-      const response = await axios.get(`${API_URL}/hospitals/${hospitalId}/doctors`);
-      setDoctors(response.data);
+      const response = await axios.get(`${API_URL}/hospitals/${id}/doctors`);
+      const list = Array.isArray(response.data) ? response.data : [];
+      setDoctors(list);
+
       if (doctorId) {
         setSelectedDoctor(doctorId);
+        return;
       }
+
+      setSelectedDoctor((prev) => (list.some((d) => d?._id === prev) ? prev : ''));
     } catch (error) {
       console.error('Error fetching doctors:', error);
+      setDoctors([]);
     }
-  };
+  }, [API_URL, selectedHospitalId, hospitalId, doctorId]);
 
-  const fetchDoctorDetails = async () => {
-    // Could fetch doctor details if needed
-  };
+  useEffect(() => {
+    if (!hospitalId) {
+      fetchHospitals();
+    }
+  }, [hospitalId, fetchHospitals]);
+
+  useEffect(() => {
+    if (selectedHospitalId || hospitalId) {
+      fetchHospital();
+      fetchDoctors();
+    }
+  }, [selectedHospitalId, hospitalId, fetchHospital, fetchDoctors]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -76,6 +92,14 @@ const BookAppointment = () => {
     setSuccess('');
     setLoading(true);
 
+    const effectiveHospitalId = selectedHospitalId || hospitalId || hospital?._id || '';
+
+    if (!effectiveHospitalId) {
+      setError('Please select a hospital');
+      setLoading(false);
+      return;
+    }
+
     if (!selectedDoctor) {
       setError('Please select a doctor');
       setLoading(false);
@@ -85,7 +109,7 @@ const BookAppointment = () => {
     try {
       const appointmentData = {
         doctor: selectedDoctor,
-        hospital: hospitalId || hospital?._id,
+        hospital: effectiveHospitalId,
         appointmentDate: formData.appointmentDate,
         appointmentTime: formData.appointmentTime,
         consultationType: formData.consultationType,
@@ -93,7 +117,7 @@ const BookAppointment = () => {
         isEmergency: formData.isEmergency
       };
 
-      const response = await axios.post(`${API_URL}/appointments`, appointmentData);
+      await axios.post(`${API_URL}/appointments`, appointmentData);
       setSuccess('Appointment booked successfully!');
       setTimeout(() => {
         navigate('/dashboard');
@@ -122,26 +146,51 @@ const BookAppointment = () => {
         {success && <div className="alert alert-success">{success}</div>}
 
         <form onSubmit={handleSubmit} className="appointment-form">
-          {hospitalId && (
+          {!hospitalId && (
             <div className="form-group">
-              <label htmlFor="doctor">Select Doctor *</label>
+              <label htmlFor="hospital">Select Hospital *</label>
               <select
-                id="doctor"
-                name="doctor"
+                id="hospital"
+                name="hospital"
                 className="form-control"
-                value={selectedDoctor}
-                onChange={(e) => setSelectedDoctor(e.target.value)}
+                value={selectedHospitalId}
+                onChange={(e) => {
+                  setSelectedHospitalId(e.target.value);
+                  setSelectedDoctor('');
+                }}
                 required
               >
-                <option value="">Select a doctor</option>
-                {doctors.map(doctor => (
-                  <option key={doctor._id} value={doctor._id}>
-                    {doctor.name} - {doctor.specialization} (₹{doctor.consultationFee || 0})
+                <option value="">Select a hospital</option>
+                {hospitals.map((h) => (
+                  <option key={h._id} value={h._id}>
+                    {h.name}
                   </option>
                 ))}
               </select>
             </div>
           )}
+
+          <div className="form-group">
+            <label htmlFor="doctor">Select Doctor *</label>
+            <select
+              id="doctor"
+              name="doctor"
+              className="form-control"
+              value={selectedDoctor}
+              onChange={(e) => setSelectedDoctor(e.target.value)}
+              required
+              disabled={!((selectedHospitalId || hospitalId) && doctors.length)}
+            >
+              <option value="">
+                {selectedHospitalId || hospitalId ? 'Select a doctor' : 'Select a hospital first'}
+              </option>
+              {doctors.map((doctor) => (
+                <option key={doctor._id} value={doctor._id}>
+                  {doctor.name} - {doctor.specialization} (₹{doctor.consultationFee || 0})
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className="form-group">
             <label htmlFor="appointmentDate">Appointment Date *</label>
